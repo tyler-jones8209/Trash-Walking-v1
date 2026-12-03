@@ -1,40 +1,50 @@
 import gpxpy
-import gpxpy.gpx
 import folium
+import argparse
+import os
+from dotenv import load_dotenv
 
-# okay so confirmed i can just append a new route onto the same folium map 
-# i think i will just turn it into a function that auto generates the addition
+def create_folium_map(start_lat, start_lon, start_zoom=15.5):
 
-gpx_file = open('./test_2.gpx', 'r')
+    fol_map = folium.Map(location=[start_lat, start_lon], zoom_start=start_zoom)
 
-gpx = gpxpy.parse(gpx_file)
+    return fol_map
 
-points = []
+def parse_gpx_points(file_path):
 
-new_gpx_file = open('./test_1.gpx', 'r')
+    gpx_file = open(file_path)
 
-new_gpx = gpxpy.parse(new_gpx_file)
+    gpx = gpxpy.parse(gpx_file)
 
-new_points = []
+    points = []
 
-for track in gpx.tracks:
-    for segment in track.segments:
-        for point in segment.points:
-            points.append((point.latitude, point.longitude))
+    for track in gpx.tracks:
+        for segment in track.segments:
+            for point in segment.points:
+                points.append((point.latitude, point.longitude))
 
-for track in new_gpx.tracks:
-    for segment in track.segments:
-        for point in segment.points:
-            new_points.append((point.latitude, point.longitude))
+    return points
 
 
-start_lat, start_lon = points[0]
+def add_gps_route_to_map(fol_map, points, color="red", weight=4, opacity=0.8):
+ 
+    folium.PolyLine(points, color=color, weight=weight, opacity=opacity).add_to(fol_map)
 
-fol_map = folium.Map(location=[start_lat, start_lon], zoom_start=14)
+    
+def main():
 
-folium.PolyLine(points, color='red', weight=4, opacity=0.8).add_to(fol_map)
-folium.PolyLine(new_points, color='blue', weight=4, opacity=0.8).add_to(fol_map)
-# folium.Marker(points[0], popup='Start', icon=folium.Icon(color='white')).add_to(fol_map)
-# folium.Marker(points[-1], popup='End', icon=folium.Icon(color='black')).add_to(fol_map)
+    load_dotenv()
 
-fol_map.save('gpx_folium_test_map.html')
+    parser = argparse.ArgumentParser(description="parsin args n shid")
+    parser.add_argument("-f", "--file", help="path to input GPX file")
+    args = parser.parse_args()
+
+    fol_map = create_folium_map(start_lat=os.getenv("LAT"), start_lon=os.getenv("LON"))
+
+    points = parse_gpx_points(args.file)
+
+    add_gps_route_to_map(fol_map, points=points, color="blue")
+
+    fol_map.save('gpx_folium_test_map.html')
+
+main()
