@@ -1,2 +1,3 @@
 gpx_folium_test_map.html
 *.gpx
+.env
