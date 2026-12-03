@@ -26,9 +26,9 @@ def parse_gpx_points(file_path):
     return points
 
 
-def add_gps_route_to_map(fol_map, points, color="red", weight=4, opacity=0.8):
+def add_gps_route_to_map(fol_map, points, color="red", weight=4, opacity=0.8, popup=None):
  
-    folium.PolyLine(points, color=color, weight=weight, opacity=opacity).add_to(fol_map)
+    folium.PolyLine(points, color=color, weight=weight, opacity=opacity, popup=str(popup)).add_to(fol_map)
 
     
 def main():
@@ -37,13 +37,31 @@ def main():
 
     parser = argparse.ArgumentParser(description="parsin args n shid")
     parser.add_argument("-f", "--file", help="path to input GPX file")
+    parser.add_argument("-d", "--directory", help="path to directory containing multiple GPX files")
     args = parser.parse_args()
 
     fol_map = create_folium_map(start_lat=os.getenv("LAT"), start_lon=os.getenv("LON"))
 
-    points = parse_gpx_points(args.file)
+    hue, sat, light = 230, 100, 85
 
-    add_gps_route_to_map(fol_map, points=points, color="blue")
+    with os.scandir(str(args.directory)) as gpx_files:
+        for file in gpx_files:
+            if file.is_file():
+                popup = file.name
+                if "-" in popup:
+                    popup = popup.split('-')
+                    popup = popup[:-1]
+                    popup[0] = popup[0].replace('.', '').replace('\\', '')
+                    popup = "/".join(popup)
+                else:
+                    popup = file.name
+
+                points = parse_gpx_points(f"{args.directory}{file.name}")
+
+                line_color = f"hsl({hue}, {sat}%, {light}%)"
+                add_gps_route_to_map(fol_map, points=points, color=line_color, weight=6, opacity=0.9, popup=popup)
+
+                light -= 5
 
     fol_map.save('gpx_folium_test_map.html')
 
