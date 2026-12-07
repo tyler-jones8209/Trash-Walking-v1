@@ -1,5 +1,6 @@
 import gpxpy
 import folium
+from folium.plugins import MousePosition
 import argparse
 import os
 from dotenv import load_dotenv
@@ -10,7 +11,8 @@ def create_folium_map(start_lat, start_lon, start_zoom=15.5):
 
     return fol_map
 
-def parse_gpx_points(file_path):
+
+def parse_gpx_points(file_path, bounds=None):
 
     gpx_file = open(file_path)
 
@@ -21,7 +23,11 @@ def parse_gpx_points(file_path):
     for track in gpx.tracks:
         for segment in track.segments:
             for point in segment.points:
-                points.append((point.latitude, point.longitude))
+                coord = (point.latitude, point.longitude)
+                if bounds[0][0] < coord[0] < bounds[1][0] and bounds[0][1] < coord[1] < bounds[1][1]:
+                    continue
+                else:
+                    points.append(coord) 
 
     return points
 
@@ -29,8 +35,8 @@ def parse_gpx_points(file_path):
 def add_gps_route_to_map(fol_map, points, color="red", weight=4, opacity=0.8, popup=None):
  
     folium.PolyLine(points, color=color, weight=weight, opacity=opacity, popup=str(popup)).add_to(fol_map)
-
     
+
 def main():
 
     load_dotenv()
@@ -40,9 +46,19 @@ def main():
     parser.add_argument("-d", "--directory", help="path to directory containing multiple GPX files")
     args = parser.parse_args()
 
-    fol_map = create_folium_map(start_lat=os.getenv("LAT"), start_lon=os.getenv("LON"))
+    bounds = []
 
-    hue, sat, light = 230, 100, 85
+    bottom_left = os.getenv("BOTTOM_LEFT")
+    bottom_left = tuple(map(float, bottom_left.split(",")))
+    bounds.append(bottom_left)
+
+    top_right = os.getenv("TOP_RIGHT")
+    top_right = tuple(map(float, top_right.split(",")))
+    bounds.append(top_right)
+
+    fol_map = create_folium_map(start_lat=os.getenv("START_LAT"), start_lon=os.getenv("START_LON"))
+
+    hue, sat, light = 250, 100, 85
 
     with os.scandir(str(args.directory)) as gpx_files:
         for file in gpx_files:
@@ -56,12 +72,14 @@ def main():
                 else:
                     popup = file.name
 
-                points = parse_gpx_points(f"{args.directory}{file.name}")
+                points = parse_gpx_points(f"{args.directory}{file.name}", bounds=bounds)
 
                 line_color = f"hsl({hue}, {sat}%, {light}%)"
                 add_gps_route_to_map(fol_map, points=points, color=line_color, weight=6, opacity=0.9, popup=popup)
 
                 light -= 5
+
+    MousePosition().add_to(fol_map)
 
     fol_map.save('gpx_folium_test_map.html')
 
